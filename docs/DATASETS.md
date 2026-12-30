@@ -2,8 +2,8 @@
 
 MapSynth grows photorealistic, resolution-invariant materials from physical simulation and
 math — **never** by shipping raw photo scans or SEM/micro-CT image stacks. External public
-datasets are distilled **offline** via [`scripts/distill_datasets.py`](../scripts/distill_datasets.py)
-into compact ~1 KB plain-text `.mstat 1` profiles (`MicroStats`: slope moments including raw
+datasets are distilled **offline** via `mapsynth distill` ([`src/distill.rs`](../src/distill.rs)) into
+compact ~1 KB plain-text `.mstat 1` profiles (`MicroStats`: slope moments including raw
 Pearson kurtosis, 16-bin azimuth and 8-bin tilt histograms, 8 relief quantiles, 4 dyadic
 octave variances, and 5-level torus Minkowski functionals `V, S, χ`).
 
@@ -14,8 +14,8 @@ octave variances, and 5-level torus Minkowski functionals `V, S, χ`).
 
 ## 1. Provenance & License Policy
 
-Every distillation run **must** pass `--license <TAG>`. `distill_datasets.py` rejects unknown,
-missing, or proprietary tags with a non-zero exit code.
+Every scan **must** have a license tag: `--license <TAG>`, or `license` in a manifest.
+`mapsynth distill` rejects unknown, missing, or proprietary tags with a non-zero exit code.
 
 Allowed license tags:
 
@@ -99,12 +99,49 @@ Allowed license tags:
 
 ---
 
-## 4. Distillation Commands (`scripts/distill_datasets.py`)
+## 4. Distillation Commands (`mapsynth distill`)
 
-`scripts/distill_datasets.py` runs on **pure Python 3 stdlib** (zero pip installs required) for
-`PGM` (`P2`/`P5`), `PPM` (`P3`/`P6`), `PFM` (`Pf`/`PF`), `RAW` little-endian `f32`, and `CSV`.
-Install Pillow optionally (`pip install pillow`) to read `.png`, `.jpg`, `.tif`, `.bmp`, or `.webp`
-directly from `gvecchio/MatSynth`, `ambientCG`, `cigRockSEM`, `DeepPCB`, `FPIC`, etc.
+`mapsynth distill` reads `PGM` (`P2`/`P5`), `PPM` (`P3`/`P6`), `PFM` (`Pf`/`PF`), `RAW` little-endian
+`f32`, `CSV`, `PNG`, and `JPEG`. Build it with `--features scans` to read `TIFF`, `BMP`, and `WebP`
+as well. A `TIFF` may hold 8 or 16-bit grey or RGB, or 32-bit grey (whole numbers up to 65535, or
+floats). `mapsynth distill --help` lists every flag.
+
+It does not read `OpenEXR`, nor roughness packed into one picture with other maps (`_arm`): save the
+green channel of that by itself. Poly Haven packs many normal and roughness maps as `OpenEXR`, but has
+all of them as `PNG` and `JPG` too. Without a roughness map, roughness is guessed from the slopes, and
+a `# note:` in the profile says so.
+
+A `RAW` file holds one map and nothing else: no header, and no more slices. `--width` and `--height-px`
+count for all `RAW` maps of a material. A `CSV` file has one line for each row of the map, with commas
+in between, and no numbers of rows or columns. Lists of `x,y,z` points are not maps, and a normal map
+cannot be a `CSV`.
+
+Height maps stored as pictures go from 0 (black) to 1 (white), and 1 counts as one metre. Say how deep
+the relief is with `--height-scale-m`, or with `height_scale_m` in a manifest: without it, the slopes
+come out many times too steep. `PFM`, `RAW`, `CSV`, and float `TIFF` files that hold metres need none.
+The depths in the commands below are examples.
+
+In `PNG` and `TIFF` files, white is 255 with 8 bits and 65535 with 16 bits or 32-bit whole numbers,
+however dark the map is. A grey 8-bit map saved as 16 or 32-bit whole numbers, but not scaled up,
+comes out 257 times too low: multiply its values by 257 first. Terrain saved in whole metres with 16
+or 32 bits needs `--height-scale-m 65535`. Numbers in `PFM`, `RAW`, `CSV`, or float `TIFF` files are
+taken as they are: if they come from a picture, divide them by 255 or 65535 first. Roughness goes from
+0 to 1, and what lies outside is cut off.
+
+Mark gaps as NaN or infinity, in `PFM`, `RAW`, `CSV`, or float `TIFF` files: a number such as -9999
+counts as a height. In a `CSV` file, cells between two numbers are gaps as well if they are empty or
+start with `#`, and so are whole lines of them with as many cells as the map is wide, unless all they
+hold is a comment in the first cell, with blanks or small letters in it (`# lost,,,`, but not
+`#N/A,,,`). At either end of a line or of the file they do not count, and a first row with many of them
+can be refused, as numbers of columns look like that: write `nan` there. Gaps in heights and roughness
+are left out of all numbers, and a map with too many of them is refused. If there still are some once
+the map is halved, a `# note:` says how many. In normal maps they count as level ground.
+
+If nobody states the depth, guess it low and measure the height map alone, then the normal map alone
+(not one that leans, see below), both with the right `--size-m` and with `--max-dim 0`. The guess times
+the first `slope` number of the normal map, divided by that of the height map, is a rough estimate, and
+rather too deep: for the four scans in `docs/maxvalue/holo-beyond-nanite/real_fits` it is 1.3 to 1.6
+times the depth used there.
 
 ### Self-Demo (Zero External Data)
 
@@ -112,35 +149,36 @@ Synthesizes the four canonical reference profiles (`sine`, `faceted_crystal`, `c
 `weave_grid`) and prints a compact summary table:
 
 ```sh
-python3 scripts/distill_datasets.py --self-demo --out out_mstat/
-python3 scripts/distill_datasets.py --self-demo --format json --out out_mstat/ --summary out_mstat/summary.json
+cargo run --release -- distill --self-demo --out out_mstat/
+cargo run --release -- distill --self-demo --format json --out out_mstat/ --summary out_mstat/summary.json
 ```
 
 ### Single Material (Height + Normal + Roughness)
 
 ```sh
-# Pure-stdlib PGM/PPM (no Pillow needed)
-python3 scripts/distill_datasets.py \
+cargo run --release -- distill \
   --name rock_face_04 \
   --size-m 1.5 \
   --height /path/to/rock_face_04_height.pgm \
+  --height-scale-m 0.06 \
   --normal /path/to/rock_face_04_nor_gl.ppm \
   --rough  /path/to/rock_face_04_rough.pgm \
   --source "polyhaven:rock_face_04" \
   --license CC0 \
   --out fits/rock_face_04.mstat
 
-# Optional Pillow path for MatSynth / ambientCG / SEM PNG or TIFF slices
-python3 scripts/distill_datasets.py \
+# TIFF slices need the `scans` feature
+cargo run --release --features scans -- distill \
   --name fem_fracture_01 \
   --size-m 0.0002 \
   --height /path/to/FeM_slice.tif \
+  --height-scale-m 0.00002 \
   --source "doi:10.5281/zenodo.5014700" \
   --license CC-BY-4.0 \
   --out fits/fem_fracture_01.mstat
 
 # RAW little-endian float32 heightfield (requires explicit --width and --height-px)
-python3 scripts/distill_datasets.py \
+cargo run --release -- distill \
   --name bentheimer_slice \
   --size-m 0.002 \
   --height /path/to/bentheimer.f32 \
@@ -153,22 +191,38 @@ python3 scripts/distill_datasets.py \
 ### Batch Directory or Manifest Mode
 
 ```sh
-# Auto-discovers *_height/*_disp, *_nor_gl/*_normal, *_rough/*_roughness tiles
-python3 scripts/distill_datasets.py \
+# Auto-discovers *_height/*_disp, *_nor_gl/*_normal, *_rough/*_roughness tiles. Each subfolder is
+# one material, however deep its maps lie; loose files are grouped by name. All get the same size
+# and depth. DirectX normal maps (*_nor_dx, *_NormalDX) are turned round. Of several files for one
+# map, PFM, RAW and CSV count before TIFF, TIFF before PGM and PNG, and those before JPG. Of one
+# extension, the first by path counts. A CSV whose name goes on, such as S12_height_stats.csv, only
+# counts if it holds a map of 8 texels or more a side, or if the material has no other height map and
+# no normal map but OpenEXR. A warning names the files not used, but not OpenEXR beside one used for
+# the same map, nor the second of two normal maps that differ only in OpenGL and DirectX.
+cargo run --release -- distill \
   --batch /path/to/ambientcg_subset/ \
   --size-m 1.0 \
+  --height-scale-m 0.05 \
   --source "ambientCG" \
   --license CC0 \
   --out out_mstat/ \
   --format md \
   --summary out_mstat/summary.md
 
-# Or drive exact per-material physical sizes, DOIs, and licenses via manifest.json
-python3 scripts/distill_datasets.py \
+# Or drive exact per-material physical sizes and depths, DOIs, and licenses via manifest.json
+cargo run --release -- distill \
   --batch /path/to/manifest.json \
   --out out_mstat/ \
   --format json
 ```
+
+In a batch, `--linearize-normal` counts for every normal map. If the sRGB warning names only some of
+them, use the flag on those alone, or set `"linearize_normal": true` for them in a manifest. What an
+entry says itself counts more than the flag.
+
+A normal map that leans as a whole gets a warning, too. That is right for shingles and the like, whose
+parts all lean one way. If the surface is level, the map is at fault: `azimuth` and `tilt` are off then,
+and without a height map `slope` and the guessed roughness as well. Take its mean slope out first.
 
 Example `manifest.json`:
 
@@ -179,6 +233,7 @@ Example `manifest.json`:
       "name": "deeppcb_trace_pair",
       "size_m": 0.02,
       "height": "deeppcb/00041_mask.pgm",
+      "height_scale_m": 0.000035,
       "source": "github:tangsanli5201/DeepPCB",
       "license": "MIT"
     },
@@ -193,8 +248,13 @@ Example `manifest.json`:
 }
 ```
 
+An entry needs a `name` and a `height` or `normal` map. It can also hold `rough`, `size_m`,
+`height_scale_m`, `linearize_normal`, `width` and `height_px` (for `RAW` files), `source`, and
+`license`. Other keys are refused. Paths start from the folder of the manifest.
+
 ### Verification
 
 ```sh
-python3 -m unittest discover -s scripts -p 'test_*.py' -v
+cargo test --release --test distill
+cargo test --release --features scans --test distill # TIFF, BMP, and WebP too
 ```

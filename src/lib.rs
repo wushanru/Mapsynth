@@ -9,6 +9,7 @@
 pub mod bark;
 pub mod bas;
 pub mod bvh;
+pub mod distill;
 pub mod earth;
 pub mod events;
 pub mod field;

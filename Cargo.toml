@@ -16,10 +16,14 @@ exclude = ["docs/"]
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
 wgpu = { version = "30.0.2", optional = true }
 bytemuck = { version = "1.25.2", features = ["derive"], optional = true }
+tiff = { version = "0.11.2", optional = true }
 
 [features]
 # Light memory baked on the graphics card (`horizon_gpu`). Off by default: the generators need no GPU.
 gpu = ["dep:wgpu", "dep:bytemuck"]
+# TIFF, BMP and WebP scans for `mapsynth distill`. Off by default: PNG, JPEG, PGM, PPM, PFM, RAW and
+# CSV need nothing extra.
+scans = ["image/bmp", "image/webp", "dep:tiff"]
 
 [dev-dependencies]
 pollster = "1.0.1"

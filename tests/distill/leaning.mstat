@@ -1,0 +1,19 @@
+# license: Academic-NonCommercial-Warn
+# warning: academic/non-commercial source; stats only, do not bundle raw assets
+# warning: normal_map_likely_srgb (normal.ppm): mean_rgb=(0.718,0.738) raw_xy=(+0.437,+0.476) raw_len_dev=0.187 -> linear_xy=(-0.023,+0.014) linear_len_dev=0.053; read it with --linearize-normal, which in a batch counts for all, or with "linearize_normal": true in a manifest
+# note: height reconstructed via periodic Poisson integration from normals
+# note: no roughness map: roughness guessed from the slopes
+mstat 1
+name leaning
+size_m 0.500000
+slope 0.695037 0.075067 -0.201383 4.441474
+rough 0.532271 0.000000
+azimuth 0.000000 0.284494 0.693348 0.022158 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000
+tilt 0.000000 0.000000 0.187500 0.812500 0.000000 0.000000 0.000000 0.000000
+relief 0.227471 0.370202 0.445634 0.500091 0.551059 0.612515 0.672523 0.789619
+octaves 0.000375 0.000070 0.000006 0.000000
+mink 0.15 0.975000 1.161895 -3.000000
+mink 0.30 0.875000 3.743884 -5.000000
+mink 0.50 0.562500 8.778762 -6.000000
+mink 0.70 0.154167 5.680376 8.000000
+mink 0.85 0.029167 1.161895 3.000000

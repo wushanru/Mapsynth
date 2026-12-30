@@ -1,0 +1,28 @@
+[
+  {
+    "name": "Noise_23x16",
+    "size_m": 0.2,
+    "slope_mean": 0.063463,
+    "slope_std": 0.049447,
+    "slope_skew": -0.055873,
+    "slope_kurtosis": 2.597442,
+    "rough_mean": 0.535338,
+    "rough_std": 0.306144,
+    "euler_mid": -2.0,
+    "source": "a test",
+    "license": "CC0"
+  },
+  {
+    "name": "leaning",
+    "size_m": 0.5,
+    "slope_mean": 0.695037,
+    "slope_std": 0.075067,
+    "slope_skew": -0.201383,
+    "slope_kurtosis": 4.441474,
+    "rough_mean": 0.532271,
+    "rough_std": 0.0,
+    "euler_mid": -6.0,
+    "source": "",
+    "license": "Academic-NonCommercial-Warn"
+  }
+]

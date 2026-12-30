@@ -29,6 +29,9 @@
 //! `mapsynth holo-fit --target FILE.mstat [--kind obsidian|basalt|teal_mineral|quartz|wind_sand|fissured_basalt|cracked_playa|gravel_alluvium|auto] [--size 48] [--tile-m 0.12] [--passes 3] --out DIR`
 //!     fit crystal parameters to a target `.mstat 1` fingerprint and write `fit_report.txt`,
 //!     `fitted_{diff,nor_gl,rough,disp}.png`, and `fitted.mstat`.
+//! `mapsynth distill --height FILE [--height-scale-m M] [--normal FILE] [--rough FILE] --license TAG [--out DIR]`
+//!     distill scanned maps into an `.mstat 1` fingerprint for `holo-fit`. `--batch DIR` does a whole
+//!     folder, `--self-demo` needs no files, `--help` lists every flag.
 //! Short aliases: `crystal`, `pcb`, `weave`, `terrain`, `stats` map to their `holo-*` equivalents.
 //! `mapsynth list` list shipped presets with their scores.
 use mapsynth::*;
@@ -41,6 +44,13 @@ fn main() {
         for p in presets::all() {
             let s = p.score.unwrap_or([0.0; 4]);
             println!("{:28} {:6} lum {:5.2} slope {:5.2} tilt {:4.1}", p.name, p.engine_name(), s[0], s[1], s[2]);
+        }
+        return;
+    }
+    if cmd == "distill" {
+        if let Err(err) = distill::cli::run(&args[2..]) {
+            eprintln!("error: {err}");
+            std::process::exit(2);
         }
         return;
     }
@@ -65,7 +75,7 @@ fn main() {
         "gen" | "ab" | "preset" | "oracle" | "cards" | "relief3d" | "marks" | "fit"
     ) {
         eprintln!(
-            "error: unknown command '{cmd}' (expected gen|ab|list|preset|oracle|cards|relief3d|marks|fit|crystal|pcb|weave|terrain|stats|holo-crystal|holo-pcb|holo-weave|holo-terrain|holo-stats|holo-fit)"
+            "error: unknown command '{cmd}' (expected gen|ab|list|preset|oracle|cards|relief3d|marks|fit|distill|crystal|pcb|weave|terrain|stats|holo-crystal|holo-pcb|holo-weave|holo-terrain|holo-stats|holo-fit)"
         );
         std::process::exit(1);
     }
@@ -857,7 +867,7 @@ fn run_holo_cmd(cmd: &str, rest: &[String]) -> Result<(), String> {
             let az_sum: f32 = s.azimuth_hist.iter().sum();
             let tilt_sum: f32 = s.tilt_hist.iter().sum();
             println!("=== .mstat v1: {} ({} B) ===", if s.name.is_empty() { "-" } else { &s.name }, text.len());
-            println!("size_m          : {:.6} m", s.size_m);
+            println!("size_m          : {} m", s.size_m);
             println!("slope mean/std  : {:.5} / {:.5}", s.slope_mean, s.slope_std);
             println!("slope skew/kurt : {:.5} / {:.4}", s.slope_skew, s.slope_kurtosis);
             println!("rough mean/std  : {:.4} / {:.4}", s.rough_mean, s.rough_std);
